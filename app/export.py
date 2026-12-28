@@ -40,6 +40,23 @@ def _format_score(value):
     return str(Decimal(str(value)).quantize(Decimal("0.01")))
 
 
+def _certificate_level(score):
+    score = Decimal(str(score))
+    if score >= Decimal("70"):
+        return "A+"
+    if score >= Decimal("65"):
+        return "A"
+    if score >= Decimal("60"):
+        return "B+"
+    if score >= Decimal("55"):
+        return "B"
+    if score >= Decimal("50"):
+        return "C+"
+    if score >= Decimal("46"):
+        return "C"
+    return "—"
+
+
 def build_ranking_pdf(rows, title):
     _register_fonts()
     output = BytesIO()
@@ -77,7 +94,7 @@ def build_ranking_pdf(rows, title):
             _format_score(test_score),
             _format_score(written_score),
             _format_score(average_score),
-            "—",
+            _certificate_level(average_score),
         ])
 
     table = Table(data, colWidths=[38, 250, 85, 85, 115, 90], repeatRows=1)
