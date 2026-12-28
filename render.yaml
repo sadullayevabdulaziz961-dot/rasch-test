@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: biologiya-ms-test-bot
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.main
+    disk:
+      name: biologiya-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: WEBAPP_URL
+        sync: false
+      - key: DATABASE_PATH
+        value: /var/data/bot.sqlite3
+      - key: WEBHOOK_SECRET
+        generateValue: true
