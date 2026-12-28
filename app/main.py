@@ -149,7 +149,7 @@ async def submit(x:Submit):
         db.save_submission(x.code,uid,x.answers,result)
     except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
-    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct'])}
+    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'test_score':float(result['test']),'written_score':float(result['written']),'final_score':float(result['final'])}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
 if __name__=='__main__':
