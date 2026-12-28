@@ -41,3 +41,30 @@ def test_incomplete_key_rejected():
     del k['43']
     with pytest.raises(ValueError):
         validate_key(k)
+
+def test_whitespace_and_negative_zero_normalization():
+    assert norm_num(" 1\t2.000 ") == "12"
+    assert norm_num("-0,000") == "0"
+
+
+def test_all_blank_answers_score_zero():
+    key = sample_key()
+    result = score({}, key)
+    assert result["test"] == Decimal("0")
+    assert result["written"] == Decimal("0")
+    assert result["final"] == Decimal("0")
+    assert result["correct"] == []
+
+
+def test_decimal_comma_and_dot_are_equivalent():
+    key = sample_key()
+    answers = {"36": "0,500", "37": "0.5"}
+    result = score(answers, key)
+    assert result["correct"] == [36, 37]
+
+
+def test_partial_credit_for_q43():
+    key = sample_key()
+    answers = {"43": ["918", "", "1755"]}
+    result = score(answers, key)
+    assert result["written"] == Decimal("20") / Decimal("3")
