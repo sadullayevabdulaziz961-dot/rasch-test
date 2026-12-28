@@ -33,8 +33,11 @@ def _register_fonts():
 
 
 def _pdf_text(value):
-    # Bitstream Vera supports the typographic apostrophes used as Uzbek O‘/G‘.
     return str(value).replace("ʻ", "‘").replace("ʼ", "’")
+
+
+def _format_score(value):
+    return str(Decimal(str(value)).quantize(Decimal("0.01")))
 
 
 def build_ranking_pdf(rows, title):
@@ -58,14 +61,26 @@ def build_ranking_pdf(rows, title):
         fontSize=9, leading=12,
     )
     story = [Paragraph(escape(_pdf_text(title)), title_style), Spacer(1, 14)]
-    data = [["No.", "Ism-familiya", "Test balli", "Yozma ball", "Yakuniy ball", "Daraja"]]
+    data = [[
+        "No.", "Ism-familiya", "Test balli", "Yozma balli",
+        "O‘rta arifmetik", "Daraja",
+    ]]
     for index, row in enumerate(rows, 1):
         result = row["result"]
-        final_score = Decimal(str(result["final"])).quantize(Decimal("0.01"))
+        test_score = Decimal(str(result["test"]))
+        written_score = Decimal(str(result["written"]))
+        average_score = (test_score + written_score) / Decimal("2")
         name = Paragraph(escape(_pdf_text(row["full_name"])), cell_style)
-        data.append([str(index), name, str(Decimal(str(result["test"])).quantize(Decimal("0.01"))), str(Decimal(str(result["written"])).quantize(Decimal("0.01"))), str(final_score), "—"])
+        data.append([
+            str(index),
+            name,
+            _format_score(test_score),
+            _format_score(written_score),
+            _format_score(average_score),
+            "—",
+        ])
 
-    table = Table(data, colWidths=[38, 290, 85, 85, 95, 90], repeatRows=1)
+    table = Table(data, colWidths=[38, 250, 85, 85, 115, 90], repeatRows=1)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#193b63")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
