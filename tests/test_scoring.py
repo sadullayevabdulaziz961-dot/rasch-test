@@ -68,3 +68,17 @@ def test_partial_credit_for_q43():
     answers = {"43": ["918", "", "1755"]}
     result = score(answers, key)
     assert result["written"] == Decimal("20") / Decimal("3")
+
+def test_written_subparts_are_in_correct_item_feedback():
+    key = sample_key()
+    result = score({"41": ["2880", "", "2240"], "43": ["918", "6750", ""]}, key)
+    assert result["correct"] == ["41a", "41c", "43a", "43b"]
+    assert len(result["correct"]) == 4
+
+
+def test_maximum_correct_item_count_includes_written_parts():
+    key = sample_key()
+    answers = {str(i): key[str(i)] for i in range(1, 41)}
+    answers.update({"41": key["41"][:], "42": key["42"][:], "43": key["43"][:]})
+    result = score(answers, key)
+    assert len(result["correct"]) == 50
