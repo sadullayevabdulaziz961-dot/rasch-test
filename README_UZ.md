@@ -23,7 +23,9 @@
 - Yozma ish maksimumi: 75 ball.
 - Yakuniy ball: (test bo‘limi + yozma ish bo‘limi) / 2.
 - Hozircha yozma bandlar faqat yakuniy javob bo‘yicha to‘g‘ri/noto‘g‘ri baholanadi; oraliq ball yo‘q.
-- Rasch kalibrlash hozircha yoqilmagan. Javoblar va bandlar keyingi tahlil uchun bazada saqlanadi.
+- Rasch kalibrlash hozircha yoqilmagan. Javoblar va bandlar test davomida reyting PDF tayyorlash uchun bazada saqlanadi.
+- Render Free konfiguratsiyasi webhook rejimidan foydalanadi; Web App ochiq turganida har 5 daqiqada health-so‘rov yuborib bepul instansiyani faol saqlashga urinadi.
+- Render Free fayl tizimi vaqtinchalik: instansiya uxlaganda, qayta ishga tushganda yoki deploy bo‘lganda SQLite ma’lumotlari yo‘qolishi mumkin. Test davomida Web App ochiq qolishi, test tugagach PDF darhol eksport qilinishi kerak. Bepul tarif uzluksiz ishlash kafolatini bermaydi.
 
 ## Ishga tushirish
 ```bash
@@ -34,7 +36,9 @@ python -m app.main
 Kerakli muhit o‘zgaruvchilari:
 - `BOT_TOKEN` — BotFather tokeni (faqat hostingdagi maxfiy Environment Variables bo‘limiga kiritiladi).
 - `ADMIN_IDS` — vergul bilan ajratilgan admin Telegram ID raqamlari.
-- `WEBAPP_URL` — HTTPS Web App manzili.
+- `WEBAPP_URL` — HTTPS Web App manzili; Render’da bo‘sh qoldirilsa `RENDER_EXTERNAL_URL` ishlatiladi.
+- `WEBHOOK_SECRET` — Render Blueprint tomonidan avtomatik yaratiladi.
+- `WEBHOOK_URL` — ixtiyoriy Telegram webhook URL; bo‘sh qoldirilsa Render domenidan olinadi.
 - `DATABASE_PATH` — SQLite bazasi manzili.
 
 ## Admin buyruqlari
@@ -66,6 +70,9 @@ Masalan, faqat tuzilmani ko‘rsatadigan namuna:
 }
 ```
 Yuqoridagi qisqartirilgan JSON ishchi kalit emas: real kalitda 1–43 savollarning barchasi kiritilishi shart.
+
+## Bepul hostingdagi muhim cheklov
+Render Free 15 daqiqa davomida kiruvchi trafik bo‘lmasa uxlaydi; uyg‘onishi taxminan bir daqiqa olishi mumkin. SQLite fayli doimiy emas va qayta ishga tushish yoki uxlab qolishda yo‘qolishi mumkin. Frontend test sahifasi ochiq paytda har 5 daqiqada health-so‘rov yuboradi, lekin bu qayta ishga tushish xavfini to‘liq bartaraf etmaydi. Shu sababli bu sozlama sinov va qisqa testlar uchun; muhim real imtihon uchun ishonchli doimiy saqlash kafolati yo‘q.
 
 ## Hali bajariladigan ishlar
 - Botni haqiqiy Telegram akkauntidan Web App orqali yakuniy sinash.
