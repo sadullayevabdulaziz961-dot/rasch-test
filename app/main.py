@@ -1,4 +1,4 @@
-import os, asyncio, json, csv, io, sqlite3
+import os, asyncio, json, csv, io
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi import FastAPI, HTTPException, Request
@@ -142,7 +142,7 @@ async def submit(x:Submit):
     key=json.loads(t['answer_key']); result=score(x.answers,key)
     try:
         db.save_submission(x.code,uid,x.answers,result)
-    except sqlite3.IntegrityError:
+    except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
     return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct'])}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
