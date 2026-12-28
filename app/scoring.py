@@ -5,7 +5,7 @@ TEST_WEIGHTS = {**{i: Decimal('1') for i in range(1,11)}, **{i: Decimal('1.5') f
 WRITTEN_WEIGHTS = {41: [Decimal('10')]*3, 42: [Decimal('8.75')]*4, 43: [Decimal(10)/Decimal(3)]*3}
 
 def norm_num(value):
-    s = str(value or '').strip().replace(' ', '').replace('\u00a0','').replace(',', '.')
+    s = str(value if value is not None else '').strip().replace(' ', '').replace('\\u00a0','').replace(',', '.')
     if not s: return ''
     try:
         n = Decimal(s)
@@ -15,13 +15,44 @@ def norm_num(value):
     except InvalidOperation:
         return ''
 
+def validate_key(key):
+    if not isinstance(key, dict):
+        raise ValueError('Kalit JSON obyekt bo‘lishi kerak.')
+    required = {str(i) for i in range(1,44)}
+    missing = sorted(required - set(key), key=lambda x:int(x))
+    if missing:
+        raise ValueError('Kalit yetishmaydi: ' + ', '.join(missing))
+    for q in range(1,33):
+        v = str(key[str(q)]).strip().upper()
+        if v not in {'A','B','C','D'}:
+            raise ValueError(f'{q}-savol javobi A, B, C yoki D bo‘lishi kerak.')
+        key[str(q)] = v
+    for q in range(33,36):
+        v = str(key[str(q)]).strip().upper()
+        if v not in {'A','B','C','D','E','F'}:
+            raise ValueError(f'{q}-savol javobi A-F oralig‘ida bo‘lishi kerak.')
+        key[str(q)] = v
+    for q in range(36,41):
+        if not norm_num(key[str(q)]):
+            raise ValueError(f'{q}-savol kaliti haqiqiy son bo‘lishi kerak.')
+        key[str(q)] = norm_num(key[str(q)])
+    for q,n in ((41,3),(42,4),(43,3)):
+        vals=key[str(q)]
+        if not isinstance(vals,list) or len(vals)!=n:
+            raise ValueError(f'{q}-savolda aynan {n} ta yozma band bo‘lishi kerak.')
+        if any(not norm_num(v) for v in vals):
+            raise ValueError(f'{q}-savolning barcha bandlari sonli javob bo‘lishi kerak.')
+        key[str(q)] = [norm_num(v) for v in vals]
+    return key
+
 def score(answers, key):
+    key = validate_key(dict(key))
     test_score = Decimal('0')
     correct = []
     for q in range(1, 41):
         got = str(answers.get(str(q), '')).strip().upper()
         expected = key[str(q)]
-        ok = norm_num(got) == norm_num(expected) if 36 <= q <= 40 else got == str(expected).strip().upper()
+        ok = norm_num(got) == expected if 36 <= q <= 40 else got == expected
         if ok:
             correct.append(q)
             test_score += TEST_WEIGHTS[q]
@@ -29,11 +60,12 @@ def score(answers, key):
     written_correct = {}
     for q in (41,42,43):
         vals = answers.get(str(q), [])
+        if not isinstance(vals, list): vals=[]
         exp = key[str(q)]
         flags=[]
         for i, expected in enumerate(exp):
             got = vals[i] if i < len(vals) else ''
-            ok = norm_num(got) == norm_num(expected)
+            ok = norm_num(got) == expected
             flags.append(ok)
             if ok: written_score += WRITTEN_WEIGHTS[q][i]
         written_correct[str(q)] = flags
