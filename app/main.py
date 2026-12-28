@@ -1,4 +1,4 @@
-import os, asyncio, json, csv, io
+import os, asyncio, json, csv, io, sqlite3
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi import FastAPI, HTTPException
@@ -48,12 +48,14 @@ async def finish(m:Message):
     if not admin(m.from_user.id): return
     p=(m.text or '').split()
     if len(p)!=2: return await m.answer('Format: /finish KOD')
+    if not db.test(p[1]): return await m.answer('Test kodi topilmadi.')
     db.set_status(p[1],'closed'); await m.answer('Test yakunlandi.')
 @dp.message(Command('setkey'))
 async def setkey(m:Message):
     if not admin(m.from_user.id): return
     p=(m.text or '').split()
     if len(p)!=2: return await m.answer('Format: /setkey KOD, keyin to‘liq JSON yuboring.')
+    if not db.test(p[1]): return await m.answer('Test kodi topilmadi.')
     await m.answer('Endi javob kalitini bitta JSON xabar sifatida yuboring. 1–43 savollar va 41–43 bandlari to‘liq bo‘lishi kerak.')
     dp.workflow_data['pending_key_'+str(m.from_user.id)]=p[1]
 @dp.message(lambda m: m.from_user and admin(m.from_user.id) and m.text and m.text.lstrip().startswith('{'))
@@ -114,7 +116,10 @@ async def submit(x:Submit):
     if not db.candidate(uid): raise HTTPException(403,'Avval ro‘yxatdan o‘ting')
     if db.submitted(x.code,uid): raise HTTPException(409,'Javob avval yuborilgan')
     key=json.loads(t['answer_key']); result=score(x.answers,key)
-    db.save_submission(x.code,uid,x.answers,result)
+    try:
+        db.save_submission(x.code,uid,x.answers,result)
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,'Javob avval yuborilgan')
     return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct'])}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
