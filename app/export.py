@@ -58,14 +58,14 @@ def build_ranking_pdf(rows, title):
         fontSize=9, leading=12,
     )
     story = [Paragraph(escape(_pdf_text(title)), title_style), Spacer(1, 14)]
-    data = [["No.", "Ism-familiya", "Ball", "Daraja"]]
+    data = [["No.", "Ism-familiya", "Test balli", "Yozma ball", "Yakuniy ball", "Daraja"]]
     for index, row in enumerate(rows, 1):
         result = row["result"]
         final_score = Decimal(str(result["final"])).quantize(Decimal("0.01"))
         name = Paragraph(escape(_pdf_text(row["full_name"])), cell_style)
-        data.append([str(index), name, str(final_score), "—"])
+        data.append([str(index), name, str(Decimal(str(result["test"])).quantize(Decimal("0.01"))), str(Decimal(str(result["written"])).quantize(Decimal("0.01"))), str(final_score), "—"])
 
-    table = Table(data, colWidths=[42, 360, 90, 110], repeatRows=1)
+    table = Table(data, colWidths=[38, 290, 85, 85, 95, 90], repeatRows=1)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#193b63")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
