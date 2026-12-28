@@ -93,6 +93,16 @@ def init():
     with conn() as connection:
         for statement in statements:
             execute(connection, statement)
+        if DATABASE_URL:
+            execute(connection, "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS reviewed BOOLEAN NOT NULL DEFAULT FALSE")
+            execute(connection, "ALTER TABLE tests ADD COLUMN IF NOT EXISTS exported BOOLEAN NOT NULL DEFAULT FALSE")
+        else:
+            submission_columns = {row["name"] for row in execute(connection, "PRAGMA table_info(submissions)").fetchall()}
+            test_columns = {row["name"] for row in execute(connection, "PRAGMA table_info(tests)").fetchall()}
+            if "reviewed" not in submission_columns:
+                execute(connection, "ALTER TABLE submissions ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0")
+            if "exported" not in test_columns:
+                execute(connection, "ALTER TABLE tests ADD COLUMN exported INTEGER NOT NULL DEFAULT 0")
 
 
 def create_test(code, title):
@@ -177,3 +187,42 @@ def ranking(code):
             "JOIN candidates c ON c.user_id=s.user_id WHERE s.test_code=?",
             (code,),
         ).fetchall()
+
+
+def _cleanup_if_ready(connection, code):
+    test_row = execute(connection, "SELECT status, exported FROM tests WHERE code=?", (code,)).fetchone()
+    if not test_row or test_row["status"] != "closed" or not test_row["exported"]:
+        return False
+    counts = execute(
+        connection,
+        "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN reviewed THEN 1 ELSE 0 END),0) AS reviewed "
+        "FROM submissions WHERE test_code=?",
+        (code,),
+    ).fetchone()
+    if counts["total"] != counts["reviewed"]:
+        return False
+    # This project intentionally runs one exam at a time and keeps no history.
+    execute(connection, "DELETE FROM submissions")
+    execute(connection, "DELETE FROM candidates")
+    execute(connection, "DELETE FROM tests")
+    return True
+
+
+def mark_exported(code):
+    with conn() as connection:
+        cursor = execute(connection, "UPDATE tests SET exported=1 WHERE code=?", (code,))
+        if cursor.rowcount != 1:
+            raise ValueError("Test kodi topilmadi.")
+        return _cleanup_if_ready(connection, code)
+
+
+def mark_reviewed(code, uid):
+    with conn() as connection:
+        cursor = execute(
+            connection,
+            "UPDATE submissions SET reviewed=1 WHERE test_code=? AND user_id=?",
+            (code, uid),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("Bu test uchun topshirilgan javob topilmadi.")
+        return _cleanup_if_ready(connection, code)
