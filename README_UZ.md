@@ -1,24 +1,82 @@
 # Biologiya Milliy sertifikat test bot — V8
 
-## Muhim
-- Asosiy `main` filiali o‘zgartirilmagan; ish `biology-bot-v8` filialida.
-- Bot Telegram Web App `initData` imzosini serverda tekshiradi.
-- Bitta foydalanuvchi bitta testga faqat bir marta javob yuboradi.
-- Test yakunlangach API `410` va aynan `Test yakunlandi` xabarini qaytaradi.
-- Test natijasida faqat to‘g‘ri savol raqamlari va ularning soni ko‘rsatiladi; javob kaliti oshkor qilinmaydi.
-- Test ballari: 1–10: 1; 11–20: 1.5; 21–35: 2; 36–40: 4. Test maksimumi 75.
-- Yozma ish: 41: 3×10; 42: 4×8.75; 43: 3×(10/3). Faqat yakuniy javoblar yuboriladi, har band to‘g‘ri/noto‘g‘ri baholanadi.
-- Yakuniy ball: (test bo‘limi + yozma bo‘lim)/2.
+## Hozirgi holat
+- Ishlar faqat `biology-bot-v8` filialida; `main` va zaxira filiali o‘zgartirilmagan.
+- Telegram Web App `initData` imzosi serverda tekshiriladi.
+- Test kodi aynan 4 ta raqamdan iborat.
+- Bir vaqtning o‘zida faqat bitta test faol bo‘lishi mumkin. Yangi test faollashtirilsa, avvalgi faol test yopiladi.
+- Bir Telegram foydalanuvchisi bir testga faqat bir marta javob yuboradi; parallel takroriy yuborish ham bloklanadi.
+- Test yopilganda API `410` va aynan `Test yakunlandi` xabarini qaytaradi.
+- Ishtirokchiga faqat to‘g‘ri ishlangan savollar raqamlari va ularning soni ko‘rsatiladi; javob kaliti va umumiy ball ko‘rsatilmaydi.
+- Admin `/export KOD` orqali reyting jadvali PDF oladi. Daraja ustuni hozircha `—`; rasmiy chegaralar tasdiqlanmaguncha taxminiy daraja qo‘yilmaydi.
+- PDF shriftlari Uzbek lotin yozuvidagi O‘/G‘ belgilarini ko‘rsatishga moslangan.
+
+## Baholash
+- 1–10: har biri 1 ball.
+- 11–20: har biri 1.5 ball.
+- 21–35: har biri 2 ball.
+- 36–40: har biri 4 ball.
+- Test bo‘limi maksimumi: 75 ball.
+- 41-savol: 3 band × 10 ball.
+- 42-savol: 4 band × 8.75 ball.
+- 43-savol: 3 bandning har biri 10/3 ball.
+- Yozma ish maksimumi: 75 ball.
+- Yakuniy ball: (test bo‘limi + yozma ish bo‘limi) / 2.
+- Hozircha yozma bandlar faqat yakuniy javob bo‘yicha to‘g‘ri/noto‘g‘ri baholanadi; oraliq ball yo‘q.
+- Rasch kalibrlash hozircha yoqilmagan. Javoblar va bandlar keyingi tahlil uchun bazada saqlanadi.
 
 ## Ishga tushirish
-`pip install -r requirements.txt`
-`BOT_TOKEN`, `ADMIN_IDS`, `WEBAPP_URL`, `DATABASE_PATH` muhit o‘zgaruvchilarini belgilang.
-`python -m app.main`
+```bash
+pip install -r requirements.txt
+python -m app.main
+```
+
+Kerakli muhit o‘zgaruvchilari:
+- `BOT_TOKEN` — BotFather tokeni (faqat hostingdagi maxfiy Environment Variables bo‘limiga kiritiladi).
+- `ADMIN_IDS` — vergul bilan ajratilgan admin Telegram ID raqamlari.
+- `WEBAPP_URL` — HTTPS Web App manzili.
+- `DATABASE_PATH` — SQLite bazasi manzili.
 
 ## Admin buyruqlari
-`/myid` — Telegram ID; `/newtest KOD Nomi`; `/setkey KOD` va keyingi xabarda to‘liq JSON kalit; `/activate KOD`; `/finish KOD`.
+- `/myid` — Telegram ID ni ko‘rish.
+- `/newtest 1234 Test nomi` — 4 xonali kod bilan test yaratish.
+- `/setkey 1234` — keyingi xabarda to‘liq JSON javob kalitini yuborish.
+- `/activate 1234` — testni faollashtirish.
+- `/finish 1234` — testni qo‘lda yakunlash.
+- `/export 1234` — ishtirokchilar reytingini PDF ko‘rinishida olish.
 
-Javob kaliti JSON shakli: 1–40 kalitlari string ko‘rinishida, 41–43 esa massivlar. Masalan: `{"1":"B",...,"41":["...","...","..."],"42":["...","...","...","..."],"43":["...","...","..."]}`. 36–40 sonli javob bo‘lishi shart.
+Kalit JSON obyektida 1–43 savollarning barchasi bo‘lishi kerak:
+- 1–32: `A`, `B`, `C` yoki `D`.
+- 33–35: `A` dan `F` gacha.
+- 36–40: sonli qiymat (vergul yoki nuqta qabul qilinadi).
+- 41: 3 ta sonli band massiv.
+- 42: 4 ta sonli band massiv.
+- 43: 3 ta sonli band massiv.
 
-## Hozircha cheklovlar
-Bu birinchi integratsiya prototipi: PDF yuklash/kanalga e’lon yuborish, reyting PDF eksporti, Rasch kalibrlash, to‘liq test muallifi validatsiyasi va haqiqiy Telegram Web App sinovi hali yakunlanmagan. `render.yaml` doimiy diskli Starter xizmatini belgilaydi; joylashtirishda hisob egasi va to‘lov/huquqiy rozilik kerak bo‘lishi mumkin.
+Masalan, faqat tuzilmani ko‘rsatadigan namuna:
+```json
+{
+  "1": "A",
+  "2": "B",
+  "33": "F",
+  "36": "0.5",
+  "41": ["10", "20", "30"],
+  "42": ["1", "2", "3", "4"],
+  "43": ["5", "6", "7"]
+}
+```
+Yuqoridagi qisqartirilgan JSON ishchi kalit emas: real kalitda 1–43 savollarning barchasi kiritilishi shart.
+
+## Hali bajariladigan ishlar
+- Botni haqiqiy Telegram akkauntidan Web App orqali yakuniy sinash.
+- Test PDF faylini Telegram kanaliga admin tomonidan joylash jarayonini sinash (hozircha kanalga e’lon qo‘lda yuboriladi).
+- Daraja ustunini faqat tasdiqlangan rasmiy chegaralar berilgandan keyin hisoblash.
+- Haqiqiy anonim javoblar yig‘ilgach, Rasch/PCM statistik tahlilini qo‘shish.
+- Hostingni ota-ona/vasiy roziligi va to‘lov shartlari bilan sozlash.
+
+## Sinov
+GitHub Actions quyidagilarni tekshiradi:
+- Python sintaksisi;
+- ball hisoblash va normalizatsiya;
+- SQLite bazasi, yagona topshirish qoidasi va faol test holati;
+- reyting PDF yaratish.
