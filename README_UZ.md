@@ -36,7 +36,7 @@ python -m app.main
 Kerakli muhit o‘zgaruvchilari:
 - `BOT_TOKEN` — BotFather tokeni (faqat hostingdagi maxfiy Environment Variables bo‘limiga kiritiladi).
 - `ADMIN_IDS` — vergul bilan ajratilgan admin Telegram ID raqamlari.
-- `WEBAPP_URL` — HTTPS Web App manzili; Render’da bo‘sh qoldirilsa `RENDER_EXTERNAL_URL` ishlatiladi.
+- `WEBAPP_URL` — ixtiyoriy HTTPS Web App manzili. Render’da alohida kiritish shart emas: bo‘sh bo‘lsa ilova `RENDER_EXTERNAL_URL` orqali o‘z domenini avtomatik aniqlaydi.
 - `WEBHOOK_SECRET` — Render Blueprint tomonidan avtomatik yaratiladi.
 - `WEBHOOK_URL` — ixtiyoriy Telegram webhook URL; bo‘sh qoldirilsa Render domenidan olinadi.
 - `DATABASE_URL` — Render Blueprint tomonidan PostgreSQL ulanish manzili avtomatik beriladi. `DATABASE_PATH` faqat lokal SQLite sinovi uchun.
