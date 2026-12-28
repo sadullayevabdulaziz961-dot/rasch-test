@@ -19,6 +19,7 @@ app=FastAPI(title='Biologiya MS test bot'); app.add_middleware(CORSMiddleware,al
 bot=Bot(TOKEN) if TOKEN else None; dp=Dispatcher()
 class Register(BaseModel): initData:str; full_name:str
 class Submit(BaseModel): initData:str; code:str; answers:dict
+class Review(BaseModel): initData:str; code:str
 
 def admin(uid): return uid in ADMINS
 @dp.message(Command('myid'))
@@ -82,6 +83,9 @@ async def export(m:Message):
     pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
     from aiogram.types import BufferedInputFile
     await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)}')
+    deleted=db.mark_exported(p[1])
+    if deleted: await m.answer('PDF yuborildi. Barcha ishtirokchilar javoblarni ko‘rgan. Test va barcha shaxsiy ma’lumotlar bazadan o‘chirildi.')
+    else: await m.answer('PDF yuborildi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
 
 @app.post('/telegram/webhook')
 async def telegram_webhook(request: Request):
@@ -133,6 +137,20 @@ async def register(x:Register):
     name=' '.join(x.full_name.split())
     if len(name)<5: raise HTTPException(422,'Ism-familiyani to‘liq kiriting')
     db.register(int(u['id']),name); return {'ok':True}
+@app.post('/api/review')
+async def review(x:Review):
+    u, reason=verify_init_data_diagnostic(x.initData,TOKEN)
+    if not u:
+        logger.warning('Telegram WebApp auth failed: %s', reason)
+        raise HTTPException(401,'Telegram tasdiqlovi yaroqsiz')
+    t=db.test(x.code)
+    if not t or t['status']!='closed': raise HTTPException(403,'Javoblar test yakunlangach ochiladi')
+    uid=int(u['id'])
+    if not db.submitted(x.code,uid): raise HTTPException(403,'Javoblarni faqat test topshirgan ishtirokchilar ko‘ra oladi')
+    key=json.loads(t['answer_key'])
+    deleted=db.mark_reviewed(x.code,uid)
+    return {'ok':True,'answer_key':key,'deleted':deleted}
+
 @app.post('/api/submit')
 async def submit(x:Submit):
     u, reason=verify_init_data_diagnostic(x.initData,TOKEN)
