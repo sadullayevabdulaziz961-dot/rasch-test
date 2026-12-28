@@ -8,6 +8,7 @@ services:
   - type: web
     name: biologiya-ms-test-bot
     runtime: python
+    branch: biology-bot-v8
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: python -m app.main
