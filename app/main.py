@@ -1,19 +1,19 @@
 import os, asyncio, json, csv, io, sqlite3
 from dotenv import load_dotenv
 load_dotenv()
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo, Update
 from app import db
 from app.scoring import score, validate_key
 from app.export import build_ranking_pdf
 from app.security import verify_init_data
 
-TOKEN=os.getenv('BOT_TOKEN',''); WEBAPP_URL=os.getenv('WEBAPP_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/'); ADMINS={int(x) for x in os.getenv('ADMIN_IDS','').split(',') if x.strip().isdigit()}
+TOKEN=os.getenv('BOT_TOKEN',''); WEBAPP_URL=os.getenv('WEBAPP_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/'); WEBHOOK_URL=os.getenv('WEBHOOK_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/telegram/webhook'); WEBHOOK_SECRET=os.getenv('WEBHOOK_SECRET',''); ADMINS={int(x) for x in os.getenv('ADMIN_IDS','').split(',') if x.strip().isdigit()}
 app=FastAPI(title='Biologiya MS test bot'); app.add_middleware(CORSMiddleware,allow_origins=['*'],allow_methods=['*'],allow_headers=['*'])
 bot=Bot(TOKEN) if TOKEN else None; dp=Dispatcher()
 class Register(BaseModel): initData:str; full_name:str
@@ -82,11 +82,35 @@ async def export(m:Message):
     from aiogram.types import BufferedInputFile
     await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)}')
 
+@app.post('/telegram/webhook')
+async def telegram_webhook(request: Request):
+    if not bot or not WEBHOOK_SECRET:
+        raise HTTPException(503, 'Telegram webhook sozlanmagan')
+    supplied = request.headers.get('X-Telegram-Bot-Api-Secret-Token', '')
+    if not __import__('hmac').compare_digest(supplied, WEBHOOK_SECRET):
+        raise HTTPException(403, 'Webhook tasdiqlovi noto‘g‘ri')
+    try:
+        payload = await request.json()
+        update = Update.model_validate(payload, context={'bot': bot})
+        await dp.feed_update(bot, update)
+    except Exception:
+        raise HTTPException(400, 'Telegram xabari qayta ishlanmadi')
+    return {'ok': True}
+
+
 @app.on_event('startup')
 async def startup():
     db.init()
     if bot:
-        asyncio.create_task(dp.start_polling(bot))
+        if WEBHOOK_URL.startswith('https://') and WEBHOOK_SECRET:
+            await bot.set_webhook(
+                url=WEBHOOK_URL,
+                secret_token=WEBHOOK_SECRET,
+                allowed_updates=dp.resolve_used_update_types(),
+                drop_pending_updates=False,
+            )
+        else:
+            asyncio.create_task(dp.start_polling(bot))
 @app.on_event('shutdown')
 async def shutdown():
     if bot: await bot.session.close()
