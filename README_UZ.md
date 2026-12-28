@@ -25,7 +25,7 @@
 - Hozircha yozma bandlar faqat yakuniy javob bo‘yicha to‘g‘ri/noto‘g‘ri baholanadi; oraliq ball yo‘q.
 - Rasch kalibrlash hozircha yoqilmagan. Javoblar va bandlar test davomida reyting PDF tayyorlash uchun bazada saqlanadi.
 - Render Free konfiguratsiyasi webhook rejimidan foydalanadi; Web App ochiq turganida har 5 daqiqada health-so‘rov yuborib bepul instansiyani faol saqlashga urinadi.
-- Render Free fayl tizimi vaqtinchalik: instansiya uxlaganda, qayta ishga tushganda yoki deploy bo‘lganda SQLite ma’lumotlari yo‘qolishi mumkin. Test davomida Web App ochiq qolishi, test tugagach PDF darhol eksport qilinishi kerak. Bepul tarif uzluksiz ishlash kafolatini bermaydi.
+- Hostingda ma’lumotlar Render PostgreSQL bazasida saqlanadi; web-servis uxlab qolsa yoki qayta ishga tushsa ham topshirilgan javoblar bazada qoladi. Render Free PostgreSQL bazasi 1 GB va 30 kunlik muddat bilan cheklangan; shu sababli sinov/yaqin muddatli test uchun mos, lekin uzoq muddatli arxiv emas. Bepul web-servis 15 daqiqa kiruvchi trafik bo‘lmasa uxlaydi va keyingi so‘rovda taxminan bir daqiqada uyg‘onadi.
 
 ## Ishga tushirish
 ```bash
@@ -39,7 +39,7 @@ Kerakli muhit o‘zgaruvchilari:
 - `WEBAPP_URL` — HTTPS Web App manzili; Render’da bo‘sh qoldirilsa `RENDER_EXTERNAL_URL` ishlatiladi.
 - `WEBHOOK_SECRET` — Render Blueprint tomonidan avtomatik yaratiladi.
 - `WEBHOOK_URL` — ixtiyoriy Telegram webhook URL; bo‘sh qoldirilsa Render domenidan olinadi.
-- `DATABASE_PATH` — SQLite bazasi manzili.
+- `DATABASE_URL` — Render Blueprint tomonidan PostgreSQL ulanish manzili avtomatik beriladi. `DATABASE_PATH` faqat lokal SQLite sinovi uchun.
 
 ## Admin buyruqlari
 - `/myid` — Telegram ID ni ko‘rish.
@@ -72,14 +72,14 @@ Masalan, faqat tuzilmani ko‘rsatadigan namuna:
 Yuqoridagi qisqartirilgan JSON ishchi kalit emas: real kalitda 1–43 savollarning barchasi kiritilishi shart.
 
 ## Bepul hostingdagi muhim cheklov
-Render Free 15 daqiqa davomida kiruvchi trafik bo‘lmasa uxlaydi; uyg‘onishi taxminan bir daqiqa olishi mumkin. SQLite fayli doimiy emas va qayta ishga tushish yoki uxlab qolishda yo‘qolishi mumkin. Frontend test sahifasi ochiq paytda har 5 daqiqada health-so‘rov yuboradi, lekin bu qayta ishga tushish xavfini to‘liq bartaraf etmaydi. Shu sababli bu sozlama sinov va qisqa testlar uchun; muhim real imtihon uchun ishonchli doimiy saqlash kafolati yo‘q.
+Render Free web-servisi 15 daqiqa davomida kiruvchi trafik bo‘lmasa uxlaydi; uyg‘onishi taxminan bir daqiqa olishi mumkin. PostgreSQL bazasi web-servisning qayta ishga tushishidan alohida saqlanadi, ammo bepul PostgreSQL bazasi 30 kundan keyin tugaydi (1 GB limit). Test yakunlangach PDF reytingni darhol eksport qilib, o‘zingizda saqlang. Render Free rejasi uzluksiz ishlash yoki real imtihon uchun SLA kafolatini bermaydi.
 
 ## Hali bajariladigan ishlar
 - Botni haqiqiy Telegram akkauntidan Web App orqali yakuniy sinash.
 - Test PDF faylini Telegram kanaliga admin tomonidan joylash jarayonini sinash (hozircha kanalga e’lon qo‘lda yuboriladi).
 - Daraja ustunini faqat tasdiqlangan rasmiy chegaralar berilgandan keyin hisoblash.
 - Haqiqiy anonim javoblar yig‘ilgach, Rasch/PCM statistik tahlilini qo‘shish.
-- Hostingni ota-ona/vasiy roziligi va to‘lov shartlari bilan sozlash.
+- Render hisobida Blueprint yaratish, bot tokeni va admin ID ni maxfiy Environment Variables sifatida kiritish, so‘ng haqiqiy Telegram sinovini o‘tkazish.
 
 ## Sinov
 GitHub Actions quyidagilarni tekshiradi:
