@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
-from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo, Update
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, Update
 from app import db
 from app.scoring import score, validate_key
 from app.export import build_ranking_pdf
@@ -27,7 +27,7 @@ async def myid(m:Message): await m.answer(f'Sizning Telegram ID: {m.from_user.id
 async def start(m:Message):
     if admin(m.from_user.id): await m.answer('Admin panel. Buyruqlar: /newtest KOD Nomi | /activate KOD | /finish KOD | /setkey KOD (key JSONni keyingi xabarda yuboring) | /export KOD')
     else:
-        kb=ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text='Testni ochish',web_app=WebAppInfo(url=WEBAPP_URL))]] ,resize_keyboard=True) if WEBAPP_URL.startswith('https://') else None
+        kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Testni ochish',web_app=WebAppInfo(url=WEBAPP_URL))]]) if WEBAPP_URL.startswith('https://') else None
         await m.answer('Biologiya Sadullayev test botiga xush kelibsiz. Ism-familiyangizni Web App ichida ro‘yxatdan o‘tkazing.',reply_markup=kb)
 @dp.message(Command('newtest'))
 async def newtest(m:Message):
