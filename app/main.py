@@ -1,4 +1,4 @@
-import os, asyncio, json, csv, io
+import os, asyncio, json, csv, io, logging
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi import FastAPI, HTTPException, Request
@@ -11,7 +11,8 @@ from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppIn
 from app import db
 from app.scoring import score, validate_key
 from app.export import build_ranking_pdf
-from app.security import verify_init_data
+from app.security import verify_init_data_diagnostic
+logger = logging.getLogger(__name__)
 
 TOKEN=os.getenv('BOT_TOKEN',''); WEBAPP_URL=os.getenv('WEBAPP_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/'); WEBHOOK_URL=os.getenv('WEBHOOK_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/telegram/webhook'); WEBHOOK_SECRET=os.getenv('WEBHOOK_SECRET',''); ADMINS={int(x) for x in os.getenv('ADMIN_IDS','').split(',') if x.strip().isdigit()}
 app=FastAPI(title='Biologiya MS test bot'); app.add_middleware(CORSMiddleware,allow_origins=['*'],allow_methods=['*'],allow_headers=['*'])
@@ -125,8 +126,10 @@ async def test_info(code:str):
     return {'code':code,'title':t['title']}
 @app.post('/api/register')
 async def register(x:Register):
-    u=verify_init_data(x.initData,TOKEN)
-    if not u: raise HTTPException(401,'Telegram tasdiqlovi yaroqsiz')
+    u, reason=verify_init_data_diagnostic(x.initData,TOKEN)
+    if not u:
+        logger.warning('Telegram WebApp auth failed: %s', reason)
+        raise HTTPException(401,'Telegram tasdiqlovi yaroqsiz')
     name=' '.join(x.full_name.split())
     if len(name)<5: raise HTTPException(422,'Ism-familiyani to‘liq kiriting')
     db.register(int(u['id']),name); return {'ok':True}
