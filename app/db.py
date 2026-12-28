@@ -210,7 +210,7 @@ def _cleanup_if_ready(connection, code):
 
 def mark_exported(code):
     with conn() as connection:
-        cursor = execute(connection, "UPDATE tests SET exported=1 WHERE code=?", (code,))
+        cursor = execute(connection, "UPDATE tests SET exported=TRUE WHERE code=?", (code,))
         if cursor.rowcount != 1:
             raise ValueError("Test kodi topilmadi.")
         return _cleanup_if_ready(connection, code)
@@ -220,7 +220,7 @@ def mark_reviewed(code, uid):
     with conn() as connection:
         cursor = execute(
             connection,
-            "UPDATE submissions SET reviewed=1 WHERE test_code=? AND user_id=?",
+            "UPDATE submissions SET reviewed=TRUE WHERE test_code=? AND user_id=?",
             (code, uid),
         )
         if cursor.rowcount != 1:
