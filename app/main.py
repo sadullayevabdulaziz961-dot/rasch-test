@@ -9,10 +9,11 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
 from app import db
-from app.scoring import score
+from app.scoring import score, validate_key
+from app.export import build_ranking_pdf
 from app.security import verify_init_data
 
-TOKEN=os.getenv('BOT_TOKEN',''); WEBAPP_URL=os.getenv('WEBAPP_URL',''); ADMINS={int(x) for x in os.getenv('ADMIN_IDS','').split(',') if x.strip().isdigit()}
+TOKEN=os.getenv('BOT_TOKEN',''); WEBAPP_URL=os.getenv('WEBAPP_URL') or (os.getenv('RENDER_EXTERNAL_URL','').rstrip('/') + '/'); ADMINS={int(x) for x in os.getenv('ADMIN_IDS','').split(',') if x.strip().isdigit()}
 app=FastAPI(title='Biologiya MS test bot'); app.add_middleware(CORSMiddleware,allow_origins=['*'],allow_methods=['*'],allow_headers=['*'])
 bot=Bot(TOKEN) if TOKEN else None; dp=Dispatcher()
 class Register(BaseModel): initData:str; full_name:str
@@ -61,13 +62,24 @@ async def key_json(m:Message):
     if not code: return
     try:
         k=json.loads(m.text)
-        if set(map(str,range(1,41))) - set(k) or any(str(q) not in k or len(k[str(q)])!=n for q,n in [(41,3),(42,4),(43,3)]): raise ValueError('Savollar yoki yozma bandlar to‘liq emas.')
-        for q in range(1,33):
-            if str(k[str(q)]).upper() not in 'ABCD' or len(str(k[str(q)]))!=1: raise ValueError(f'{q}-savol kaliti A-D bo‘lishi kerak.')
-        for q in range(33,36):
-            if str(k[str(q)]).upper() not in 'ABCDEF' or len(str(k[str(q)]))!=1: raise ValueError(f'{q}-savol kaliti A-F bo‘lishi kerak.')
-        db.set_key(code,k); await m.answer('Javob kaliti saqlandi.')
+        k=validate_key(k); db.set_key(code,k); await m.answer('Javob kaliti saqlandi.')
     except Exception as e: await m.answer(f'Kalit qabul qilinmadi: {e}')
+
+@dp.message(Command('export'))
+async def export(m:Message):
+    if not admin(m.from_user.id): return
+    p=(m.text or '').split()
+    if len(p)!=2: return await m.answer('Format: /export KOD')
+    t=db.test(p[1])
+    if not t: return await m.answer('Test kodi topilmadi.')
+    rows=[]
+    for row in db.ranking(p[1]):
+        rows.append({'full_name':row['full_name'],'result':json.loads(row['result'])})
+    rows.sort(key=lambda x: float(x['result']['final']),reverse=True)
+    pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
+    from aiogram.types import BufferedInputFile
+    await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)}')
+
 @app.on_event('startup')
 async def startup():
     db.init()
