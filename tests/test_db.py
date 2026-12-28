@@ -50,3 +50,11 @@ def test_ranking_pdf_is_created_with_uzbek_name():
         "Biologiya sinov natijalari",
     )
     assert pdf.getvalue().startswith(b"%PDF")
+
+def test_ranking_pdf_handles_cyrillic_candidate_names():
+    from app.export import build_ranking_pdf
+    pdf = build_ranking_pdf(
+        [{"full_name": "Абдуллаев Ғолиб", "result": {"final": "68.5"}}],
+        "Biologiya sinov natijalari",
+    )
+    assert pdf.getvalue().startswith(b"%PDF")
