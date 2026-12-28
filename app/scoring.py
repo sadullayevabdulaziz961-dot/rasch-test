@@ -5,7 +5,7 @@ TEST_WEIGHTS = {**{i: Decimal('1') for i in range(1,11)}, **{i: Decimal('1.5') f
 WRITTEN_WEIGHTS = {41: [Decimal('10')]*3, 42: [Decimal('8.75')]*4, 43: [Decimal(10)/Decimal(3)]*3}
 
 def norm_num(value):
-    s = str(value if value is not None else '').strip().replace(' ', '').replace('\\u00a0','').replace(',', '.')
+    s = str(value if value is not None else '').strip().replace(' ', '').replace(chr(160),'').replace(',', '.')
     if not s: return ''
     try:
         n = Decimal(s)
@@ -63,11 +63,15 @@ def score(answers, key):
         if not isinstance(vals, list): vals=[]
         exp = key[str(q)]
         flags=[]
+        q43_correct = 0
         for i, expected in enumerate(exp):
             got = vals[i] if i < len(vals) else ''
             ok = norm_num(got) == expected
             flags.append(ok)
-            if ok: written_score += WRITTEN_WEIGHTS[q][i]
+            if ok:
+                if q == 43: q43_correct += 1
+                else: written_score += WRITTEN_WEIGHTS[q][i]
+        if q == 43: written_score += Decimal('10') * Decimal(q43_correct) / Decimal('3')
         written_correct[str(q)] = flags
     final = (test_score + written_score) / Decimal('2')
     return {'test':test_score, 'written':written_score, 'final':final, 'correct':correct, 'written_correct':written_correct}
