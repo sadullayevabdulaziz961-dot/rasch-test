@@ -12,9 +12,20 @@ from xml.sax.saxutils import escape
 
 
 def _register_fonts():
-    font_dir = os.path.join(os.path.dirname(reportlab.__file__), "fonts")
-    regular = os.path.join(font_dir, "Vera.ttf")
-    bold = os.path.join(font_dir, "VeraBd.ttf")
+    reportlab_fonts = os.path.join(os.path.dirname(reportlab.__file__), "fonts")
+    candidates = [
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+         "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf"),
+        (os.path.join(reportlab_fonts, "Vera.ttf"),
+         os.path.join(reportlab_fonts, "VeraBd.ttf")),
+    ]
+    regular, bold = next(
+        ((normal, strong) for normal, strong in candidates
+         if os.path.isfile(normal) and os.path.isfile(strong)),
+        candidates[-1],
+    )
     if "Vera" not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont("Vera", regular))
     if "Vera-Bold" not in pdfmetrics.getRegisteredFontNames():
@@ -47,7 +58,7 @@ def build_ranking_pdf(rows, title):
         fontSize=9, leading=12,
     )
     story = [Paragraph(escape(_pdf_text(title)), title_style), Spacer(1, 14)]
-    data = [["№", "Ism-familiya", "Ball", "Daraja"]]
+    data = [["No.", "Ism-familiya", "Ball", "Daraja"]]
     for index, row in enumerate(rows, 1):
         result = row["result"]
         final_score = Decimal(str(result["final"])).quantize(Decimal("0.01"))
