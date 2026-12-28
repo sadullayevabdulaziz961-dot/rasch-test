@@ -92,6 +92,7 @@ def score(answers, key):
             flags.append(is_correct)
             if is_correct:
                 correct_count += 1
+                correct.append(f"{q}{chr(97 + index)}")
                 if q == 41:
                     written_score += Decimal("10")
                 elif q == 42:
