@@ -1,0 +1,43 @@
+from decimal import Decimal
+import pytest
+from app.scoring import score, norm_num, validate_key
+
+def sample_key():
+    k={str(i):'A' for i in range(1,33)}
+    k.update({str(i):'F' for i in range(33,36)})
+    k.update({str(i):'0.5' for i in range(36,41)})
+    k.update({'41':['2880','25','2240'],'42':['300','100','12.5','8'],'43':['918','6750','1755']})
+    return k
+
+def test_numeric_normalization():
+    assert norm_num('0,500') == '0.5'
+    assert norm_num(' 12.0 ') == '12'
+    assert norm_num('NaN') == ''
+
+def test_maximum_score_is_75():
+    k=sample_key()
+    a={str(i):k[str(i)] for i in range(1,41)}
+    a.update({'41':k['41'][:],'42':k['42'][:],'43':k['43'][:]})
+    r=score(a,k)
+    assert r['test']==Decimal('75')
+    assert r['written']==Decimal('75')
+    assert r['final']==Decimal('75')
+
+def test_missing_written_answer_gets_zero_for_subpart():
+    k=sample_key()
+    a={str(i):k[str(i)] for i in range(1,41)}
+    a.update({'41':['2880','','2240'],'42':k['42'][:],'43':k['43'][:]})
+    r=score(a,k)
+    assert r['written']==Decimal('65')
+
+def test_wrong_numeric_is_not_accepted():
+    k=sample_key()
+    k['36']='abc'
+    with pytest.raises(ValueError):
+        validate_key(k)
+
+def test_incomplete_key_rejected():
+    k=sample_key()
+    del k['43']
+    with pytest.raises(ValueError):
+        validate_key(k)
