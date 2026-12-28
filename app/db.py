@@ -97,7 +97,7 @@ def init():
 
 def create_test(code, title):
     code = str(code)
-    if not re.fullmatch(r"\\d{4}", code):
+    if not re.fullmatch(r"\d{4}", code):
         raise ValueError("Test kodi aynan 4 ta raqamdan iborat bo‘lishi kerak.")
     with conn() as connection:
         execute(connection, "INSERT INTO tests(code,title) VALUES(?,?)", (code, title))
