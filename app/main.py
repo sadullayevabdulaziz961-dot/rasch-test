@@ -135,8 +135,10 @@ async def register(x:Register):
     db.register(int(u['id']),name); return {'ok':True}
 @app.post('/api/submit')
 async def submit(x:Submit):
-    u=verify_init_data(x.initData,TOKEN)
-    if not u: raise HTTPException(401,'Telegram tasdiqlovi yaroqsiz')
+    u, reason=verify_init_data_diagnostic(x.initData,TOKEN)
+    if not u:
+        logger.warning('Telegram WebApp auth failed: %s', reason)
+        raise HTTPException(401,'Telegram tasdiqlovi yaroqsiz')
     uid=int(u['id']); t=db.test(x.code)
     if not t or t['status']=='closed': raise HTTPException(410,'Test yakunlandi')
     if t['status']!='active': raise HTTPException(403,'Test hali boshlanmagan')
