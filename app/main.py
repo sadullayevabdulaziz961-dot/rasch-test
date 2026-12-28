@@ -2,6 +2,7 @@ import os, asyncio, json, csv, io
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from aiogram import Bot, Dispatcher
@@ -103,6 +104,8 @@ async def submit(x:Submit):
     key=json.loads(t['answer_key']); result=score(x.answers,key)
     db.save_submission(x.code,uid,x.answers,result)
     return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct'])}
+app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
+
 if __name__=='__main__':
     import uvicorn
     uvicorn.run(app,host='0.0.0.0',port=int(os.getenv('PORT','10000')))
