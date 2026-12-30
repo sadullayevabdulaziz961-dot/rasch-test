@@ -232,9 +232,16 @@ async def review(x:Review):
     if not t or t['status']!='closed': raise HTTPException(403,'Javoblar test yakunlangach ochiladi')
     uid=int(u['id'])
     if not db.submitted(x.code,uid): raise HTTPException(403,'Javoblarni faqat test topshirgan ishtirokchilar ko‘ra oladi')
-    key=json.loads(t['answer_key'])
+    if not t['exported']:
+        raise HTTPException(409,'Natijalar hali hisoblanmagan. Admin /export buyrug‘ini bajargach qayta oching.')
+    submission = db.submission_for_review(x.code, uid)
+    if not submission:
+        raise HTTPException(404,'Javoblaringiz topilmadi.')
+    answers = json.loads(submission['answers']) if isinstance(submission['answers'], str) else submission['answers']
+    result = json.loads(submission['result']) if isinstance(submission['result'], str) else submission['result']
+    key=validate_key(json.loads(t['answer_key']))
     deleted=db.mark_reviewed(x.code,uid)
-    return {'ok':True,'answer_key':key,'deleted':deleted}
+    return {'ok':True,'answer_key':key,'answers':answers,'result':result,'level':_certificate_level(result['final']),'deleted':deleted}
 
 @app.post('/api/submit')
 async def submit(x:Submit):
