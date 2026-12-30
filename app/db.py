@@ -179,6 +179,32 @@ def save_submission(code, uid, answers, result):
         )
 
 
+def submissions_for_scoring(code):
+    with conn() as connection:
+        rows = execute(
+            connection,
+            "SELECT user_id, answers FROM submissions WHERE test_code=? ORDER BY id",
+            (code,),
+        ).fetchall()
+    return [
+        {
+            "user_id": row["user_id"],
+            "answers": json.loads(row["answers"]) if isinstance(row["answers"], str) else row["answers"],
+        }
+        for row in rows
+    ]
+
+
+def update_submission_results(code, results):
+    with conn() as connection:
+        for uid, result in results.items():
+            execute(
+                connection,
+                "UPDATE submissions SET result=? WHERE test_code=? AND user_id=?",
+                (json.dumps(result, ensure_ascii=False), code, uid),
+            )
+
+
 def ranking(code):
     with conn() as connection:
         return execute(
@@ -201,7 +227,6 @@ def _cleanup_if_ready(connection, code):
     ).fetchone()
     if counts["total"] != counts["reviewed"]:
         return False
-    # This project intentionally runs one exam at a time and keeps no history.
     execute(connection, "DELETE FROM submissions")
     execute(connection, "DELETE FROM candidates")
     execute(connection, "DELETE FROM tests")
