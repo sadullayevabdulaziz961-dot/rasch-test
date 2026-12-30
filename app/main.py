@@ -144,7 +144,19 @@ async def export(m:Message):
             "Ballar Rasch modeli asosida guruh javoblaridan kalibrlangan. Bu norasmiy sinov natijasidir.",
         ])
         try:
-            await bot.send_message(row['user_id'], "\n".join(lines))
+            # Telegram limits each text message to 4096 characters.
+            message_text = "\n".join(lines)
+            chunks = []
+            while len(message_text) > 3500:
+                split_at = message_text.rfind("\n", 0, 3500)
+                if split_at < 1:
+                    split_at = 3500
+                chunks.append(message_text[:split_at])
+                message_text = message_text[split_at:].lstrip()
+            if message_text:
+                chunks.append(message_text)
+            for chunk in chunks:
+                await bot.send_message(row['user_id'], chunk)
             certificate = build_certificate_pdf(row['full_name'], result['final'], t['title'])
             await bot.send_document(
                 row['user_id'],
