@@ -10,6 +10,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, Update
 from app import db
 from app.scoring import score, validate_key
+from app.rasch import score_rasch_cohort
 from app.export import build_ranking_pdf
 from app.security import verify_init_data_diagnostic
 logger = logging.getLogger(__name__)
@@ -76,16 +77,31 @@ async def export(m:Message):
     if len(p)!=2: return await m.answer('Format: /export KOD')
     t=db.test(p[1])
     if not t: return await m.answer('Test kodi topilmadi.')
+    if t['status'] != 'closed':
+        return await m.answer('Avval /finish KOD buyrug‘i bilan testni yakunlang. Rasch kalibrlashi barcha javoblar topshirilgandan keyin bajariladi.')
+    try:
+        submissions=db.submissions_for_scoring(p[1])
+        if not submissions:
+            return await m.answer('Bu test uchun topshirilgan javoblar topilmadi.')
+        results, diagnostics=score_rasch_cohort(submissions,json.loads(t['answer_key']))
+        db.update_submission_results(p[1],results)
+        logger.info(
+            'Rasch scoring complete: code=%s respondents=%s test_converged=%s written_converged=%s',
+            p[1], diagnostics['respondents'], diagnostics['test']['converged'], diagnostics['written']['converged']
+        )
+    except Exception:
+        logger.exception('Rasch scoring failed for test %s',p[1])
+        return await m.answer('Rasch hisoblashda xatolik yuz berdi. Ma’lumotlar o‘chirilmagan; loglarni tekshirish kerak.')
     rows=[]
     for row in db.ranking(p[1]):
         rows.append({'full_name':row['full_name'],'result':json.loads(row['result'])})
     rows.sort(key=lambda x: float(x['result']['final']),reverse=True)
     pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
     from aiogram.types import BufferedInputFile
-    await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)}')
+    await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)} | Rasch modeli')
     deleted=db.mark_exported(p[1])
     if deleted: await m.answer('PDF yuborildi. Barcha ishtirokchilar javoblarni ko‘rgan. Test va barcha shaxsiy ma’lumotlar bazadan o‘chirildi.')
-    else: await m.answer('PDF yuborildi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
+    else: await m.answer('PDF yuborildi. Rasch natijalari saqlandi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
 
 @app.post('/telegram/webhook')
 async def telegram_webhook(request: Request):
@@ -167,7 +183,7 @@ async def submit(x:Submit):
         db.save_submission(x.code,uid,x.answers,result)
     except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
-    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'test_score':float(result['test']),'written_score':float(result['written']),'final_score':float(result['final'])}
+    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'scoring_status':'Rasch natijasi test yakunlangach barcha ishtirokchilar javoblari asosida hisoblanadi.'}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
 if __name__=='__main__':
