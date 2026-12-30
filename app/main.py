@@ -29,7 +29,8 @@ async def myid(m:Message): await m.answer(f'Sizning Telegram ID: {m.from_user.id
 async def start(m:Message):
     if admin(m.from_user.id): await m.answer('Admin panel. Buyruqlar: /newtest KOD Nomi | /activate KOD | /finish KOD | /setkey KOD (key JSONni keyingi xabarda yuboring) | /export KOD')
     else:
-        kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Testni ochish',web_app=WebAppInfo(url=WEBAPP_URL))]]) if WEBAPP_URL.startswith('https://') else None
+        webapp_url=WEBAPP_URL.rstrip('/')+'/?v=20261231a'
+        kb=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='Testni ochish',web_app=WebAppInfo(url=webapp_url))]]) if WEBAPP_URL.startswith('https://') else None
         await m.answer('Biologiya Sadullayev test botiga xush kelibsiz. Ism-familiyangizni Web App ichida ro‘yxatdan o‘tkazing.',reply_markup=kb)
 @dp.message(Command('newtest'))
 async def newtest(m:Message):
@@ -260,6 +261,15 @@ async def submit(x:Submit):
     except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
     return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'answers':x.answers,'answer_key':validate_key(key),'scoring_status':'Javoblar darhol tekshirildi. Rasch balli test yakunlangach hisoblanadi.'}
+@app.middleware('http')
+async def disable_webapp_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path == '/' or request.url.path.endswith('.html'):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
+
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
 if __name__=='__main__':
