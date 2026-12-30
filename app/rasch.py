@@ -1,9 +1,8 @@
 """Cohort-calibrated dichotomous Rasch scoring for the biology mock test.
 
-All 40 test items and the 10 binary written-response subitems are scored 0/1.
-Item difficulties are estimated jointly from the submitted cohort with weak
-Gaussian regularization; person abilities use MAP estimates to keep extreme
-all-correct/all-incorrect patterns finite.
+The 40 multiple-choice/numeric items and 10 written-response subitems form
+one 50-item dichotomous Rasch scale. Each response is 0/1. Written subitems
+retain their agreed section weights when expected scores are converted.
 """
 from __future__ import annotations
 
@@ -16,9 +15,9 @@ TEST_MAX = 90.0
 WRITTEN_MAX = 75.0
 TEST_ITEMS = 40
 WRITTEN_WEIGHTS = (
-    [10.0] * 3                 # Q41: 3 binary parts, total 30
-    + [8.75] * 4               # Q42: 4 binary parts, total 35
-    + [(10.0 / 3.0)] * 3       # Q43: 3 binary parts, total 10
+    [10.0] * 3
+    + [8.75] * 4
+    + [(10.0 / 3.0)] * 3
 )
 THETA_PRIOR_SD = 3.0
 ITEM_PRIOR_SD = 2.5
@@ -64,10 +63,10 @@ def fit_rasch(
         abilities.append(math.log((total + 0.5) / (item_count - total + 0.5)))
 
     iterations = 0
+    converged = False
     for iterations in range(1, max_iter + 1):
         largest_change = 0.0
 
-        # Person MAP updates, conditional on current item difficulties.
         for n, row in enumerate(responses):
             gradient = -abilities[n] / theta_var
             information = 1.0 / theta_var
@@ -80,7 +79,6 @@ def fit_rasch(
             largest_change = max(largest_change, abs(updated - abilities[n]))
             abilities[n] = updated
 
-        # Item difficulty MAP updates, conditional on current person abilities.
         for j in range(item_count):
             gradient = -difficulties[j] / item_var
             information = 1.0 / item_var
@@ -94,13 +92,14 @@ def fit_rasch(
             difficulties[j] = updated
 
         if largest_change < tolerance:
+            converged = True
             break
 
     return {
         "abilities": abilities,
         "difficulties": difficulties,
         "iterations": iterations,
-        "converged": iterations < max_iter,
+        "converged": converged,
         "respondents": person_count,
         "items": item_count,
     }
@@ -127,7 +126,7 @@ def _binary_responses(answers: dict, key: dict) -> tuple[list[int], list[int], l
         if is_correct:
             correct.append(question)
 
-    for question, count in ((41, 3), (42, 4), (43, 3)):
+    for question in (41, 42, 43):
         received_values = answers.get(str(question), [])
         if not isinstance(received_values, list):
             received_values = []
@@ -146,40 +145,31 @@ def _binary_responses(answers: dict, key: dict) -> tuple[list[int], list[int], l
 
 
 def score_rasch_cohort(submissions: list[dict], answer_key: dict) -> tuple[dict, dict]:
-    """Return per-user Rasch scores plus calibration diagnostics.
-
-    Scores are expected test-characteristic-curve values mapped to the agreed
-    90-point and 75-point section scales. Written subitems remain binary; their
-    section weights sum to 75.
-    """
+    """Score a cohort on one 50-item dichotomous Rasch scale."""
     key = validate_key(answer_key)
     if not submissions:
         raise ValueError("Baholash uchun topshirilgan javoblar topilmadi.")
 
     extracted = []
-    test_matrix = []
-    written_matrix = []
+    response_matrix = []
     for row in submissions:
         answers = row.get("answers") or {}
         test, written, correct, written_correct = _binary_responses(answers, key)
         extracted.append((row["user_id"], correct, written_correct))
-        test_matrix.append(test)
-        written_matrix.append(written)
+        response_matrix.append(test + written)
 
-    test_fit = fit_rasch(test_matrix)
-    written_fit = fit_rasch(written_matrix)
+    fitted = fit_rasch(response_matrix)
+    test_difficulties = fitted["difficulties"][:TEST_ITEMS]
+    written_difficulties = fitted["difficulties"][TEST_ITEMS:]
     results = {}
 
     for index, (uid, correct, written_correct) in enumerate(extracted):
-        test_theta = test_fit["abilities"][index]
-        written_theta = written_fit["abilities"][index]
+        theta = fitted["abilities"][index]
         test_score = (
-            _expected_score(test_theta, test_fit["difficulties"], [1.0] * TEST_ITEMS)
+            _expected_score(theta, test_difficulties, [1.0] * TEST_ITEMS)
             * TEST_MAX / TEST_ITEMS
         )
-        written_score = _expected_score(
-            written_theta, written_fit["difficulties"], WRITTEN_WEIGHTS
-        )
+        written_score = _expected_score(theta, written_difficulties, WRITTEN_WEIGHTS)
         test_score = max(0.0, min(TEST_MAX, test_score))
         written_score = max(0.0, min(WRITTEN_MAX, written_score))
         final_score = (test_score + written_score) / 2.0
@@ -198,18 +188,11 @@ def score_rasch_cohort(submissions: list[dict], answer_key: dict) -> tuple[dict,
 
     diagnostics = {
         "respondents": len(submissions),
-        "test": {
-            "items": TEST_ITEMS,
-            "iterations": test_fit["iterations"],
-            "converged": test_fit["converged"],
-            "difficulties": test_fit["difficulties"],
-        },
-        "written": {
-            "items": len(WRITTEN_WEIGHTS),
-            "iterations": written_fit["iterations"],
-            "converged": written_fit["converged"],
-            "difficulties": written_fit["difficulties"],
-        },
+        "items": fitted["items"],
+        "iterations": fitted["iterations"],
+        "converged": fitted["converged"],
         "method": "regularized_joint_maximum_likelihood_and_person_MAP",
+        "test_difficulties": test_difficulties,
+        "written_difficulties": written_difficulties,
     }
     return results, diagnostics
