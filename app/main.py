@@ -259,7 +259,7 @@ async def submit(x:Submit):
         db.save_submission(x.code,uid,x.answers,result)
     except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
-    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'scoring_status':'Rasch natijasi test yakunlangach barcha ishtirokchilar javoblari asosida hisoblanadi.'}
+    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'answers':x.answers,'answer_key':validate_key(key),'scoring_status':'Javoblar darhol tekshirildi. Rasch balli test yakunlangach hisoblanadi.'}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
 if __name__=='__main__':
