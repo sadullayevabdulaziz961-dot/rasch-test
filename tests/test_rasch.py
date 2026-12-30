@@ -45,6 +45,7 @@ class RaschScoringTests(unittest.TestCase):
             key,
         )
         self.assertEqual(diagnostics["respondents"], 2)
+        self.assertGreater(float(results[101]["final"]), float(results[102]["final"]))
         for result in results.values():
             test_score = float(result["test"])
             written_score = float(result["written"])
