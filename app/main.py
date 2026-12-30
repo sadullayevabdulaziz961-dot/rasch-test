@@ -9,9 +9,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, Update
 from app import db
-from app.scoring import score, validate_key
+from app.scoring import score, validate_key, norm_num
 from app.rasch import score_rasch_cohort
-from app.export import build_ranking_pdf
+from app.export import build_ranking_pdf, build_certificate_pdf, _certificate_level
 from app.security import verify_init_data_diagnostic
 logger = logging.getLogger(__name__)
 
@@ -94,12 +94,68 @@ async def export(m:Message):
         return await m.answer('Rasch hisoblashda xatolik yuz berdi. Ma’lumotlar o‘chirilmagan; loglarni tekshirish kerak.')
     rows=[]
     for row in db.ranking(p[1]):
-        rows.append({'full_name':row['full_name'],'result':json.loads(row['result'])})
+        rows.append({
+            'user_id': row['user_id'],
+            'full_name': row['full_name'],
+            'answers': json.loads(row['answers']) if isinstance(row['answers'], str) else row['answers'],
+            'result': json.loads(row['result']) if isinstance(row['result'], str) else row['result'],
+        })
     rows.sort(key=lambda x: float(x['result']['final']),reverse=True)
     pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
     from aiogram.types import BufferedInputFile
+    # Preserve the admin's full cohort ranking PDF.
     await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)} | Rasch modeli')
     await m.answer('Eslatma: savol qiyinliklari ushbu guruh javoblari asosida kalibrlangan. Guruh kichik yoki bilim darajalari tor bo‘lsa, parametrlar beqaror bo‘lishi mumkin; natijani rasmiy BMBA kalibrlashi deb qabul qilmang.')
+
+    key = validate_key(json.loads(t['answer_key']))
+    sent = 0
+    failed = 0
+    for row in rows:
+        result = row['result']
+        user_answers = row['answers'] or {}
+        lines = [f"📋 {t['title']} — javoblaringiz tahlili", ""]
+        for q in range(1, 41):
+            got = str(user_answers.get(str(q), '')).strip() or "Javob berilmagan"
+            expected = key[str(q)]
+            normalized = norm_num(got) if q >= 36 else got.upper()
+            is_correct = normalized == expected
+            mark = "✅" if is_correct else "❌"
+            lines.append(f"{mark} {q}-savol: Sizning javobingiz: {got} | To‘g‘ri javob: {expected}")
+        for q, count in ((41, 3), (42, 4), (43, 3)):
+            values = user_answers.get(str(q), [])
+            if not isinstance(values, list):
+                values = []
+            for index, expected in enumerate(key[str(q)]):
+                got = str(values[index]).strip() if index < len(values) and values[index] is not None else ""
+                normalized = norm_num(got)
+                mark = "✅" if normalized == expected else "❌"
+                label = chr(97 + index)
+                lines.append(
+                    f"{mark} {q}-savol {label}-band: Sizning javobingiz: {got or 'Javob berilmagan'} "
+                    f"| To‘g‘ri javob: {expected}"
+                )
+        lines.extend([
+            "",
+            f"Test bo‘limi: {result['test']} / 90",
+            f"Yozma bo‘lim: {result['written']} / 75",
+            f"Yakuniy ball: {result['final']} / 82.50",
+            f"Daraja: {_certificate_level(result['final'])}",
+            "",
+            "Ballar Rasch modeli asosida guruh javoblaridan kalibrlangan. Bu norasmiy sinov natijasidir.",
+        ])
+        try:
+            await bot.send_message(row['user_id'], "\n".join(lines))
+            certificate = build_certificate_pdf(row['full_name'], result['final'], t['title'])
+            await bot.send_document(
+                row['user_id'],
+                BufferedInputFile(certificate.getvalue(), filename=f"sertifikat_{p[1]}_{row['user_id']}.pdf"),
+                caption=f"Yakuniy ball: {result['final']} / 82.50 | Daraja: {_certificate_level(result['final'])}",
+            )
+            sent += 1
+        except Exception:
+            logger.exception("Participant result/certificate delivery failed: user_id=%s test=%s", row['user_id'], p[1])
+            failed += 1
+    await m.answer(f"Ishtirokchilarga yuborildi: {sent} ta. Yuborishda xatolik: {failed} ta.")
     deleted=db.mark_exported(p[1])
     if deleted: await m.answer('PDF yuborildi. Barcha ishtirokchilar javoblarni ko‘rgan. Test va barcha shaxsiy ma’lumotlar bazadan o‘chirildi.')
     else: await m.answer('PDF yuborildi. Rasch natijalari saqlandi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
