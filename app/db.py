@@ -179,14 +179,49 @@ def save_submission(code, uid, answers, result):
         )
 
 
+def submissions_for_scoring(code):
+    with conn() as connection:
+        rows = execute(
+            connection,
+            "SELECT user_id, answers FROM submissions WHERE test_code=? ORDER BY id",
+            (code,),
+        ).fetchall()
+    return [
+        {
+            "user_id": row["user_id"],
+            "answers": json.loads(row["answers"]) if isinstance(row["answers"], str) else row["answers"],
+        }
+        for row in rows
+    ]
+
+
+def update_submission_results(code, results):
+    with conn() as connection:
+        for uid, result in results.items():
+            execute(
+                connection,
+                "UPDATE submissions SET result=? WHERE test_code=? AND user_id=?",
+                (json.dumps(result, ensure_ascii=False), code, uid),
+            )
+
+
 def ranking(code):
     with conn() as connection:
         return execute(
             connection,
-            "SELECT c.full_name,s.result FROM submissions s "
+            "SELECT s.user_id,c.full_name,s.answers,s.result FROM submissions s "
             "JOIN candidates c ON c.user_id=s.user_id WHERE s.test_code=?",
             (code,),
         ).fetchall()
+
+
+def submission_for_review(code, uid):
+    with conn() as connection:
+        return execute(
+            connection,
+            "SELECT answers, result FROM submissions WHERE test_code=? AND user_id=?",
+            (code, uid),
+        ).fetchone()
 
 
 def _cleanup_if_ready(connection, code):
@@ -201,10 +236,9 @@ def _cleanup_if_ready(connection, code):
     ).fetchone()
     if counts["total"] != counts["reviewed"]:
         return False
-    # This project intentionally runs one exam at a time and keeps no history.
-    execute(connection, "DELETE FROM submissions")
-    execute(connection, "DELETE FROM candidates")
-    execute(connection, "DELETE FROM tests")
+    execute(connection, "DELETE FROM submissions WHERE test_code=?", (code,))
+    # Candidate profiles are shared across tests; keep them for future registrations.
+    execute(connection, "DELETE FROM tests WHERE code=?", (code,))
     return True
 
 

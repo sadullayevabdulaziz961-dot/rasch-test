@@ -116,3 +116,60 @@ def build_ranking_pdf(rows, title):
     document.build(story)
     output.seek(0)
     return output
+
+
+
+def build_certificate_pdf(full_name, score, title):
+    """Create an individual, clearly labelled unofficial mock-test certificate."""
+    _register_fonts()
+    output = BytesIO()
+    document = SimpleDocTemplate(
+        output,
+        pagesize=landscape(A4),
+        rightMargin=54,
+        leftMargin=54,
+        topMargin=48,
+        bottomMargin=48,
+    )
+    styles = getSampleStyleSheet()
+    heading = ParagraphStyle(
+        "CertificateHeading", parent=styles["Title"], fontName="Vera-Bold",
+        fontSize=25, leading=31, alignment=1, textColor=colors.HexColor("#193b63"),
+    )
+    name_style = ParagraphStyle(
+        "CertificateName", parent=styles["Title"], fontName="Vera-Bold",
+        fontSize=22, leading=28, alignment=1,
+    )
+    body = ParagraphStyle(
+        "CertificateBody", parent=styles["BodyText"], fontName="Vera",
+        fontSize=12, leading=18, alignment=1,
+    )
+    score_style = ParagraphStyle(
+        "CertificateScore", parent=styles["Title"], fontName="Vera-Bold",
+        fontSize=28, leading=34, alignment=1, textColor=colors.HexColor("#1769aa"),
+    )
+    final_score = Decimal(str(score)).quantize(Decimal("0.01"))
+    level = _certificate_level(final_score)
+    story = [
+        Spacer(1, 30),
+        Paragraph("BIOLOGIYA — SINOV SERTIFIKATI", heading),
+        Spacer(1, 26),
+        Paragraph("Ushbu sertifikat quyidagi ishtirokchiga taqdim etiladi:", body),
+        Spacer(1, 12),
+        Paragraph(escape(_pdf_text(full_name)), name_style),
+        Spacer(1, 18),
+        Paragraph(escape(_pdf_text(title)), body),
+        Spacer(1, 12),
+        Paragraph(f"{final_score} / 82.50 ball", score_style),
+        Spacer(1, 8),
+        Paragraph(f"Daraja: <b>{escape(level)}</b>", body),
+        Spacer(1, 28),
+        Paragraph(
+            "Ushbu hujjat norasmiy sinov natijasini tasdiqlaydi; davlat namunadagi "
+            "milliy sertifikat yoki BMBA hujjati hisoblanmaydi.",
+            ParagraphStyle("CertificateNote", parent=body, fontSize=9, leading=13),
+        ),
+    ]
+    document.build(story)
+    output.seek(0)
+    return output

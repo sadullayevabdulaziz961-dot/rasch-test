@@ -9,8 +9,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo, Update
 from app import db
-from app.scoring import score, validate_key
-from app.export import build_ranking_pdf
+from app.scoring import score, validate_key, norm_num
+from app.rasch import score_rasch_cohort
+from app.export import build_ranking_pdf, build_certificate_pdf, _certificate_level
 from app.security import verify_init_data_diagnostic
 logger = logging.getLogger(__name__)
 
@@ -76,16 +77,100 @@ async def export(m:Message):
     if len(p)!=2: return await m.answer('Format: /export KOD')
     t=db.test(p[1])
     if not t: return await m.answer('Test kodi topilmadi.')
+    if t['status'] != 'closed':
+        return await m.answer('Avval /finish KOD buyrug‘i bilan testni yakunlang. Rasch kalibrlashi barcha javoblar topshirilgandan keyin bajariladi.')
+    try:
+        submissions=db.submissions_for_scoring(p[1])
+        if not submissions:
+            return await m.answer('Bu test uchun topshirilgan javoblar topilmadi.')
+        results, diagnostics=score_rasch_cohort(submissions,json.loads(t['answer_key']))
+        db.update_submission_results(p[1],results)
+        logger.info(
+            'Rasch scoring complete: code=%s respondents=%s items=%s converged=%s',
+            p[1], diagnostics['respondents'], diagnostics['items'], diagnostics['converged']
+        )
+    except Exception:
+        logger.exception('Rasch scoring failed for test %s',p[1])
+        return await m.answer('Rasch hisoblashda xatolik yuz berdi. Ma’lumotlar o‘chirilmagan; loglarni tekshirish kerak.')
     rows=[]
     for row in db.ranking(p[1]):
-        rows.append({'full_name':row['full_name'],'result':json.loads(row['result'])})
+        rows.append({
+            'user_id': row['user_id'],
+            'full_name': row['full_name'],
+            'answers': json.loads(row['answers']) if isinstance(row['answers'], str) else row['answers'],
+            'result': json.loads(row['result']) if isinstance(row['result'], str) else row['result'],
+        })
     rows.sort(key=lambda x: float(x['result']['final']),reverse=True)
     pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
     from aiogram.types import BufferedInputFile
-    await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)}')
+    # Preserve the admin's full cohort ranking PDF.
+    await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)} | Rasch modeli')
+    await m.answer('Eslatma: savol qiyinliklari ushbu guruh javoblari asosida kalibrlangan. Guruh kichik yoki bilim darajalari tor bo‘lsa, parametrlar beqaror bo‘lishi mumkin; natijani rasmiy BMBA kalibrlashi deb qabul qilmang.')
+
+    key = validate_key(json.loads(t['answer_key']))
+    sent = 0
+    failed = 0
+    for row in rows:
+        result = row['result']
+        user_answers = row['answers'] or {}
+        lines = [f"📋 {t['title']} — javoblaringiz tahlili", ""]
+        for q in range(1, 41):
+            got = str(user_answers.get(str(q), '')).strip() or "Javob berilmagan"
+            expected = key[str(q)]
+            normalized = norm_num(got) if q >= 36 else got.upper()
+            is_correct = normalized == expected
+            mark = "✅" if is_correct else "❌"
+            lines.append(f"{mark} {q}-savol: Sizning javobingiz: {got} | To‘g‘ri javob: {expected}")
+        for q, count in ((41, 3), (42, 4), (43, 3)):
+            values = user_answers.get(str(q), [])
+            if not isinstance(values, list):
+                values = []
+            for index, expected in enumerate(key[str(q)]):
+                got = str(values[index]).strip() if index < len(values) and values[index] is not None else ""
+                normalized = norm_num(got)
+                mark = "✅" if normalized == expected else "❌"
+                label = chr(97 + index)
+                lines.append(
+                    f"{mark} {q}-savol {label}-band: Sizning javobingiz: {got or 'Javob berilmagan'} "
+                    f"| To‘g‘ri javob: {expected}"
+                )
+        lines.extend([
+            "",
+            f"Test bo‘limi: {result['test']} / 90",
+            f"Yozma bo‘lim: {result['written']} / 75",
+            f"Yakuniy ball: {result['final']} / 82.50",
+            f"Daraja: {_certificate_level(result['final'])}",
+            "",
+            "Ballar Rasch modeli asosida guruh javoblaridan kalibrlangan. Bu norasmiy sinov natijasidir.",
+        ])
+        try:
+            # Telegram limits each text message to 4096 characters.
+            message_text = "\n".join(lines)
+            chunks = []
+            while len(message_text) > 3500:
+                split_at = message_text.rfind("\n", 0, 3500)
+                if split_at < 1:
+                    split_at = 3500
+                chunks.append(message_text[:split_at])
+                message_text = message_text[split_at:].lstrip()
+            if message_text:
+                chunks.append(message_text)
+            for chunk in chunks:
+                await bot.send_message(row['user_id'], chunk)
+            certificate = build_certificate_pdf(row['full_name'], result['final'], t['title'])
+            await bot.send_document(
+                row['user_id'],
+                BufferedInputFile(certificate.getvalue(), filename=f"sertifikat_{p[1]}_{row['user_id']}.pdf"),
+                caption=f"Yakuniy ball: {result['final']} / 82.50 | Daraja: {_certificate_level(result['final'])}",
+            )
+            sent += 1
+        except Exception:
+            logger.exception("Participant result/certificate delivery failed: user_id=%s test=%s", row['user_id'], p[1])
+            failed += 1
+    await m.answer(f"Ishtirokchilarga yuborildi: {sent} ta. Yuborishda xatolik: {failed} ta.")
     deleted=db.mark_exported(p[1])
     if deleted: await m.answer('PDF yuborildi. Barcha ishtirokchilar javoblarni ko‘rgan. Test va barcha shaxsiy ma’lumotlar bazadan o‘chirildi.')
-    else: await m.answer('PDF yuborildi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
+    else: await m.answer('PDF yuborildi. Rasch natijalari saqlandi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
 
 @app.post('/telegram/webhook')
 async def telegram_webhook(request: Request):
@@ -147,9 +232,16 @@ async def review(x:Review):
     if not t or t['status']!='closed': raise HTTPException(403,'Javoblar test yakunlangach ochiladi')
     uid=int(u['id'])
     if not db.submitted(x.code,uid): raise HTTPException(403,'Javoblarni faqat test topshirgan ishtirokchilar ko‘ra oladi')
-    key=json.loads(t['answer_key'])
+    if not t['exported']:
+        raise HTTPException(409,'Natijalar hali hisoblanmagan. Admin /export buyrug‘ini bajargach qayta oching.')
+    submission = db.submission_for_review(x.code, uid)
+    if not submission:
+        raise HTTPException(404,'Javoblaringiz topilmadi.')
+    answers = json.loads(submission['answers']) if isinstance(submission['answers'], str) else submission['answers']
+    result = json.loads(submission['result']) if isinstance(submission['result'], str) else submission['result']
+    key=validate_key(json.loads(t['answer_key']))
     deleted=db.mark_reviewed(x.code,uid)
-    return {'ok':True,'answer_key':key,'deleted':deleted}
+    return {'ok':True,'answer_key':key,'answers':answers,'result':result,'level':_certificate_level(result['final']),'deleted':deleted}
 
 @app.post('/api/submit')
 async def submit(x:Submit):
@@ -167,7 +259,7 @@ async def submit(x:Submit):
         db.save_submission(x.code,uid,x.answers,result)
     except db.IntegrityError:
         raise HTTPException(409,'Javob avval yuborilgan')
-    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'test_score':float(result['test']),'written_score':float(result['written']),'final_score':float(result['final'])}
+    return {'ok':True,'correct_numbers':result['correct'],'correct_count':len(result['correct']),'scoring_status':'Rasch natijasi test yakunlangach barcha ishtirokchilar javoblari asosida hisoblanadi.'}
 app.mount('/', StaticFiles(directory='app/static', html=True), name='webapp')
 
 if __name__=='__main__':
