@@ -86,8 +86,8 @@ async def export(m:Message):
         results, diagnostics=score_rasch_cohort(submissions,json.loads(t['answer_key']))
         db.update_submission_results(p[1],results)
         logger.info(
-            'Rasch scoring complete: code=%s respondents=%s test_converged=%s written_converged=%s',
-            p[1], diagnostics['respondents'], diagnostics['test']['converged'], diagnostics['written']['converged']
+            'Rasch scoring complete: code=%s respondents=%s items=%s converged=%s',
+            p[1], diagnostics['respondents'], diagnostics['items'], diagnostics['converged']
         )
     except Exception:
         logger.exception('Rasch scoring failed for test %s',p[1])
