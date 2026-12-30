@@ -215,6 +215,15 @@ def ranking(code):
         ).fetchall()
 
 
+def submission_for_review(code, uid):
+    with conn() as connection:
+        return execute(
+            connection,
+            "SELECT answers, result FROM submissions WHERE test_code=? AND user_id=?",
+            (code, uid),
+        ).fetchone()
+
+
 def _cleanup_if_ready(connection, code):
     test_row = execute(connection, "SELECT status, exported FROM tests WHERE code=?", (code,)).fetchone()
     if not test_row or test_row["status"] != "closed" or not test_row["exported"]:
