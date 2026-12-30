@@ -99,6 +99,7 @@ async def export(m:Message):
     pdf=build_ranking_pdf(rows,'Biologiya Sadullayev — '+t['title'])
     from aiogram.types import BufferedInputFile
     await m.answer_document(BufferedInputFile(pdf.getvalue(),filename=f'reyting_{p[1]}.pdf'),caption=f'Ishtirokchilar: {len(rows)} | Rasch modeli')
+    await m.answer('Eslatma: savol qiyinliklari ushbu guruh javoblari asosida kalibrlangan. Guruh kichik yoki bilim darajalari tor bo‘lsa, parametrlar beqaror bo‘lishi mumkin; natijani rasmiy BMBA kalibrlashi deb qabul qilmang.')
     deleted=db.mark_exported(p[1])
     if deleted: await m.answer('PDF yuborildi. Barcha ishtirokchilar javoblarni ko‘rgan. Test va barcha shaxsiy ma’lumotlar bazadan o‘chirildi.')
     else: await m.answer('PDF yuborildi. Rasch natijalari saqlandi. Ma’lumotlar barcha topshirgan ishtirokchilar javoblarni ko‘rgach avtomatik o‘chiriladi.')
