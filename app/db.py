@@ -209,7 +209,7 @@ def ranking(code):
     with conn() as connection:
         return execute(
             connection,
-            "SELECT c.full_name,s.result FROM submissions s "
+            "SELECT s.user_id,c.full_name,s.answers,s.result FROM submissions s "
             "JOIN candidates c ON c.user_id=s.user_id WHERE s.test_code=?",
             (code,),
         ).fetchall()
@@ -227,9 +227,12 @@ def _cleanup_if_ready(connection, code):
     ).fetchone()
     if counts["total"] != counts["reviewed"]:
         return False
-    execute(connection, "DELETE FROM submissions")
-    execute(connection, "DELETE FROM candidates")
-    execute(connection, "DELETE FROM tests")
+    execute(connection, "DELETE FROM submissions WHERE test_code=?", (code,))
+    execute(
+        connection,
+        "DELETE FROM candidates WHERE user_id NOT IN (SELECT DISTINCT user_id FROM submissions)",
+    )
+    execute(connection, "DELETE FROM tests WHERE code=?", (code,))
     return True
 
 
