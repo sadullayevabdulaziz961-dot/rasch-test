@@ -87,7 +87,7 @@ def fit_rasch(
                 gradient += probability - row[j]
                 information += probability * (1.0 - probability)
             step = gradient / information
-            updated = max(-8.0, min(8.0, difficulties[j] - step))
+            updated = max(-8.0, min(8.0, difficulties[j] + step))
             largest_change = max(largest_change, abs(updated - difficulties[j]))
             difficulties[j] = updated
 
