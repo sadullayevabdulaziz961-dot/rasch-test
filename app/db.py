@@ -228,10 +228,7 @@ def _cleanup_if_ready(connection, code):
     if counts["total"] != counts["reviewed"]:
         return False
     execute(connection, "DELETE FROM submissions WHERE test_code=?", (code,))
-    execute(
-        connection,
-        "DELETE FROM candidates WHERE user_id NOT IN (SELECT DISTINCT user_id FROM submissions)",
-    )
+    # Candidate profiles are shared across tests; keep them for future registrations.
     execute(connection, "DELETE FROM tests WHERE code=?", (code,))
     return True
 
